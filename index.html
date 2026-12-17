@@ -3,385 +3,460 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#0b1120" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Xe Cân Bằng" />
+  <meta name="apple-mobile-web-app-title" content="BalCar Pro" />
   <link rel="manifest" href="./manifest.json" />
-  <title>Xe Cân Bằng ESP32 — MQTT</title>
+  <title>BalCar Pro — Điều khiển Xe Cân Bằng ESP32</title>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-2: #273549;
+      --bg: #0b1120;
+      --bg-2: #111827;
+      --card: #161f33;
+      --card-2: #1e293b;
+      --border: #2a364d;
       --text: #f8fafc;
       --muted: #94a3b8;
       --primary: #3b82f6;
-      --primary-hover: #2563eb;
+      --primary-glow: rgba(59, 130, 246, 0.35);
       --success: #10b981;
-      --danger: #ef4444;
       --warning: #f59e0b;
-      --border: #334155;
+      --danger: #ef4444;
+      --cyan: #06b6d4;
+      --purple: #8b5cf6;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 84px;
-      user-select: none;
-    }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { padding-bottom: 84px; user-select: none; overflow-x: hidden; }
+
+    /* Header */
     header {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(15, 23, 42, 0.92);
-      backdrop-filter: blur(10px);
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(11, 17, 32, 0.92);
+      backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+      padding: 10px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
     }
-    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; }
-    .brand small { color: var(--muted); font-size: 12px; display: block; }
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      background: var(--card);
-      border: 1px solid var(--border);
-      white-space: nowrap;
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .brand-logo {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #06b6d4);
+      display: grid; place-items: center; font-weight: 900; font-size: 16px; flex-shrink: 0;
+      box-shadow: 0 0 14px rgba(59,130,246,0.35);
     }
-    .dot {
-      width: 8px; height: 8px; border-radius: 50%;
-      background: var(--danger);
+    .brand h1 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand small { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hdr-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: var(--card); border: 1px solid var(--border);
     }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
     .dot.on { background: var(--success); box-shadow: 0 0 8px var(--success); }
     .dot.sim { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
 
-    main { padding: 14px; max-width: 560px; margin: 0 auto; }
-    .page { display: none; }
+    /* Main Layout */
+    main { max-width: 580px; margin: 0 auto; padding: 12px; }
+    .page { display: none; animation: fadeIn 0.18s ease; }
     .page.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 14px;
+      padding: 13px;
       margin-bottom: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+    }
+    .card-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; gap: 8px;
     }
     .card-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-      margin: 0 0 10px 0;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      font-size: 12px; font-weight: 800; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.6px; margin: 0;
     }
-
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-    .stat {
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px;
-      text-align: center;
+    .badge {
+      font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+      background: var(--card-2); border: 1px solid var(--border); color: var(--text);
+      letter-spacing: 0.3px;
     }
-    .stat .label { font-size: 11px; color: var(--muted); }
-    .stat .value { font-size: 20px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .badge.ok { background: rgba(16,185,129,0.16); color: #34d399; border-color: rgba(16,185,129,0.35); }
+    .badge.warn { background: rgba(245,158,11,0.16); color: #fbbf24; border-color: rgba(245,158,11,0.35); }
+    .badge.err { background: rgba(239,68,68,0.16); color: #f87171; border-color: rgba(239,68,68,0.35); }
 
-    .angle-gauge {
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
+    /* Grids */
+    .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+    /* KPI / Stat Tiles */
+    .kpi {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 9px 6px; text-align: center;
+    }
+    .kpi .lbl { font-size: 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .kpi .val { font-size: 17px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .kpi .unit { font-size: 10px; color: var(--muted); margin-left: 1px; }
+
+    /* Artificial Horizon / Balance Visualizer */
+    .horizon-wrap {
+      display: grid; grid-template-columns: 112px 1fr; gap: 12px; align-items: center;
       margin-bottom: 10px;
     }
+    .horizon-box {
+      width: 112px; height: 112px; border-radius: 50%;
+      background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+      border: 2px solid var(--border); position: relative; overflow: hidden;
+      display: grid; place-items: center;
+    }
+    .horizon-grid {
+      position: absolute; inset: 0;
+      background: linear-gradient(transparent 49%, rgba(148,163,184,0.22) 50%, transparent 51%),
+                  linear-gradient(90deg, transparent 49%, rgba(148,163,184,0.22) 50%, transparent 51%);
+    }
+    .bot-avatar {
+      width: 58px; height: 74px; position: relative; transform-origin: 50% 82%;
+      transition: transform 0.06s linear;
+    }
+    .bot-body {
+      position: absolute; left: 17px; top: 8px; width: 24px; height: 48px;
+      border-radius: 6px; background: linear-gradient(180deg, #3b82f6, #06b6d4);
+      border: 1.5px solid #93c5fd;
+      box-shadow: 0 0 12px rgba(59,130,246,0.4);
+    }
+    .bot-body::after {
+      content: ""; position: absolute; left: 5px; top: 8px; width: 11px; height: 6px;
+      border-radius: 2px; background: #0b1120;
+    }
+    .bot-wheel {
+      position: absolute; left: 15px; bottom: 0; width: 28px; height: 28px;
+      border-radius: 50%; background: #0b1120; border: 4px solid #cbd5e1;
+    }
+    .bot-wheel::after {
+      content: ""; position: absolute; inset: 6px; border-radius: 50%; background: #10b981;
+    }
+
     .gauge-track {
-      position: relative;
-      height: 12px;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #ef4444 0%, #f59e0b 25%, #10b981 50%, #f59e0b 75%, #ef4444 100%);
-      margin: 10px 0 4px;
+      position: relative; height: 11px; border-radius: 999px;
+      background: linear-gradient(90deg, #ef4444 0%, #f59e0b 24%, #10b981 50%, #f59e0b 76%, #ef4444 100%);
+      margin: 8px 0 4px;
     }
     .gauge-thumb {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: #fff;
-      border: 3px solid var(--bg);
-      transform: translate(-50%, -50%);
-      transition: left 0.08s linear;
+      position: absolute; top: 50%; left: 50%; width: 17px; height: 17px;
+      border-radius: 50%; background: #fff; border: 3px solid var(--bg);
+      transform: translate(-50%, -50%); transition: left 0.06s linear;
+      box-shadow: 0 0 8px rgba(255,255,255,0.65);
     }
-    .gauge-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+    .gauge-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
 
-    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    /* Buttons */
     button {
-      border: none;
-      border-radius: 12px;
-      font-weight: 700;
-      font-size: 14px;
-      padding: 12px 14px;
-      color: #fff;
-      background: var(--primary);
-      cursor: pointer;
-      transition: transform 0.08s ease, opacity 0.15s;
+      border: none; border-radius: 12px; padding: 11px 12px;
+      font-size: 13px; font-weight: 700; color: #fff; background: var(--primary);
+      cursor: pointer; transition: transform 0.07s ease, opacity 0.15s ease;
     }
-    button:active { transform: scale(0.97); opacity: 0.9; }
-    .btn-success { background: var(--success); }
-    .btn-danger { background: var(--danger); }
-    .btn-warning { background: var(--warning); color: #111827; }
-    .btn-dark { background: var(--card-2); border: 1px solid var(--border); color: var(--text); }
+    button:active { transform: scale(0.96); opacity: 0.9; }
     .btn-block { width: 100%; }
+    .btn-ok { background: var(--success); }
+    .btn-err { background: var(--danger); }
+    .btn-warn { background: var(--warning); color: #111827; }
+    .btn-cyan { background: var(--cyan); color: #082f49; }
+    .btn-purple { background: var(--purple); }
+    .btn-dark { background: var(--card-2); border: 1px solid var(--border); color: var(--text); }
+    .btn-sm { padding: 7px 10px; font-size: 11px; border-radius: 9px; }
 
+    /* Drive Mode Toggle (D-Pad / Joystick) */
+    .seg {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      background: var(--bg-2); padding: 3px; border-radius: 10px; border: 1px solid var(--border);
+    }
+    .seg button {
+      background: transparent; color: var(--muted); padding: 5px 10px; font-size: 11px; border-radius: 8px;
+    }
+    .seg button.active { background: var(--primary); color: #fff; }
+
+    /* D-Pad */
     .dpad {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      grid-template-rows: 68px 68px 68px;
-      gap: 10px;
-      max-width: 300px;
-      margin: 6px auto 4px;
+      display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 64px 64px 64px;
+      gap: 9px; max-width: 280px; margin: 4px auto;
     }
     .dpad button {
-      font-size: 18px;
-      border-radius: 16px;
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 16px;
+      font-size: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     }
-    .dpad button small { font-size: 11px; color: var(--muted); font-weight: 600; }
-    .dpad button.active-dir { background: var(--primary); border-color: #60a5fa; }
-    .dpad .stop-btn { background: var(--danger); border-color: #f87171; }
+    .dpad button small { font-size: 10px; color: var(--muted); font-weight: 700; }
+    .dpad button.active-dir { background: var(--primary); border-color: #93c5fd; box-shadow: 0 0 14px var(--primary-glow); }
+    .dpad .stop-btn { background: var(--danger); border-color: #fca5a5; }
     .dpad .stop-btn small { color: #fee2e2; }
 
+    /* Virtual Joystick */
+    .joy-wrap { display: none; flex-direction: column; align-items: center; padding: 6px 0; }
+    .joy-wrap.active { display: flex; }
+    .joy-base {
+      width: 196px; height: 196px; border-radius: 50%;
+      background: radial-gradient(circle, #1e293b 0%, #0f172a 75%);
+      border: 2px solid var(--border); position: relative; touch-action: none;
+      box-shadow: inset 0 0 24px rgba(0,0,0,0.6);
+    }
+    .joy-cross {
+      position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(transparent 49.5%, rgba(148,163,184,0.2) 50%, transparent 50.5%),
+                  linear-gradient(90deg, transparent 49.5%, rgba(148,163,184,0.2) 50%, transparent 50.5%);
+      border-radius: 50%;
+    }
+    .joy-knob {
+      width: 68px; height: 68px; border-radius: 50%;
+      background: linear-gradient(135deg, #3b82f6, #06b6d4);
+      border: 3px solid #e0f2fe;
+      position: absolute; left: 50%; top: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 4px 16px rgba(59,130,246,0.55);
+      pointer-events: none;
+    }
+    .joy-readout { margin-top: 8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    /* Speed Slider */
+    .slider-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    input[type="range"] { flex: 1; accent-color: var(--primary); }
+
+    /* Param Rows */
     .param-row {
-      display: grid;
-      grid-template-columns: 1.25fr 0.9fr auto auto 0.75fr;
-      gap: 6px;
-      align-items: center;
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px;
-      margin-bottom: 8px;
+      display: grid; grid-template-columns: 1.25fr 0.85fr auto auto 0.7fr;
+      gap: 6px; align-items: center;
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 8px; margin-bottom: 7px;
     }
-    .param-name { font-size: 13px; font-weight: 700; }
+    .param-name { font-size: 12.5px; font-weight: 700; }
     .param-name small { display: block; font-size: 10px; color: var(--muted); font-weight: 500; }
-    .param-val {
-      font-size: 15px;
-      font-weight: 800;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      padding-right: 4px;
-    }
+    .param-val { font-size: 14px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; padding-right: 4px; color: #e2e8f0; }
     .arrow-btn {
-      padding: 10px 11px;
-      border-radius: 10px;
-      font-size: 14px;
-      line-height: 1;
-      background: var(--card);
-      border: 1px solid var(--border);
+      padding: 9px 10px; border-radius: 9px; font-size: 13px; line-height: 1;
+      background: var(--card); border: 1px solid var(--border);
     }
     .arrow-btn.up { color: #34d399; }
     .arrow-btn.dn { color: #f87171; }
-    .step-input {
-      width: 100%;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 6px;
-      font-size: 12px;
-      text-align: center;
-      font-weight: 600;
+    .step-input, input.text-in, select.text-in {
+      width: 100%; background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 9px; padding: 8px 7px;
+      font-size: 12.5px; font-weight: 600;
     }
+    .step-input { text-align: center; padding: 7px 4px; font-size: 11.5px; }
+    label.field { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 8px; }
+    label.field input, label.field select { margin-top: 4px; }
 
-    input.text-in {
-      width: 100%;
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-      font-size: 13px;
-      margin-top: 4px;
+    /* Presets */
+    .preset-btn {
+      background: var(--card-2); border: 1px solid var(--border);
+      padding: 9px 6px; border-radius: 10px; font-size: 11px; text-align: center;
     }
-    label.field { display: block; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .preset-btn small { display: block; font-size: 9.5px; color: var(--muted); font-weight: 500; margin-top: 2px; }
 
+    /* Best Box */
     .best-box {
-      background: rgba(16, 185, 129, 0.1);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 12px;
-      margin-bottom: 10px;
+      background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.35);
+      border-radius: 12px; padding: 10px 12px; font-size: 12px; margin-bottom: 10px;
     }
     .best-box strong { color: #34d399; font-size: 13px; display: block; margin-bottom: 2px; }
 
+    /* Canvas Chart */
+    .chart-box {
+      background: #070d19; border: 1px solid var(--border); border-radius: 12px;
+      padding: 8px; position: relative;
+    }
+    canvas.scope { width: 100%; height: 195px; display: block; }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); margin-top: 6px; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+
+    /* Terminal Log */
     .log-box {
-      background: #020617;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
-      color: #cbd5e1;
-      max-height: 120px;
-      overflow-y: auto;
-      user-select: text;
+      background: #050a14; border: 1px solid var(--border); border-radius: 11px;
+      padding: 8px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; color: #cbd5e1; max-height: 150px; overflow-y: auto;
+      user-select: text; line-height: 1.45;
     }
 
+    /* Bottom Navigation (4 Tabs) */
     nav.bottom-nav {
-      position: fixed;
-      bottom: 0; left: 0; right: 0;
-      z-index: 30;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      background: rgba(15, 23, 42, 0.96);
-      backdrop-filter: blur(12px);
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+      background: rgba(11, 17, 32, 0.96);
+      backdrop-filter: blur(14px);
       border-top: 1px solid var(--border);
-      padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
-      gap: 8px;
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     }
     nav.bottom-nav button {
-      background: transparent;
-      color: var(--muted);
-      border-radius: 12px;
-      padding: 8px;
-      font-size: 13px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 2px;
+      background: transparent; color: var(--muted); border-radius: 11px;
+      padding: 7px 4px; font-size: 10.5px; font-weight: 700;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
     }
-    nav.bottom-nav button.active {
-      background: rgba(59, 130, 246, 0.18);
-      color: #60a5fa;
+    nav.bottom-nav button .ico { font-size: 17px; line-height: 1; }
+    nav.bottom-nav button.active { background: rgba(59,130,246,0.18); color: #60a5fa; }
+
+    /* Toast */
+    #toast {
+      position: fixed; top: 68px; left: 50%; transform: translateX(-50%) translateY(-16px);
+      background: #1e293b; color: #f8fafc; border: 1px solid #3b82f6;
+      padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      opacity: 0; pointer-events: none; transition: all 0.2s ease; z-index: 90;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
     }
-    nav.bottom-nav button span.ico { font-size: 18px; }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Emergency Floating Strip when Balance ON */
+    .toggle-switch {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 11px; padding: 9px 11px; margin-bottom: 8px; font-size: 12.5px; font-weight: 600;
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
-      <h1>Xe Cân Bằng ESP32</h1>
-      <small id="subStatus">Chưa kết nối MQTT</small>
+      <div class="brand-logo">⚖</div>
+      <div>
+        <h1>BalCar Pro</h1>
+        <small id="subStatus">binh/balance_car/cmd</small>
+      </div>
     </div>
-    <div class="status-pill">
-      <span class="dot" id="statusDot"></span>
-      <span id="statusText">Offline</span>
+    <div class="hdr-right">
+      <div class="pill" id="batPill" title="Điện áp pin">🔋 <span id="hdrBat">--V</span></div>
+      <div class="pill">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Offline</span>
+      </div>
     </div>
   </header>
 
+  <div id="toast">Đã gửi lệnh</div>
+
   <main>
-    <!-- TRANG 1: ĐIỀU KHIỂN XE -->
+    <!-- ==================== TAB 1: ĐIỀU KHIỂN ==================== -->
     <section id="page-drive" class="page active">
       <div class="card">
-        <div class="card-title">
-          <span>Thông số trực tiếp</span>
-          <span id="tripBadge" style="color:#10b981;">AN TOÀN</span>
+        <div class="card-hdr">
+          <h2 class="card-title">Tư thế & Telemetry thời gian thực</h2>
+          <span class="badge ok" id="tripBadge">AN TOÀN</span>
         </div>
-        <div class="angle-gauge">
-          <div style="display:flex;justify-content:space-between;align-items:baseline;">
-            <span style="font-size:12px;color:var(--muted);">Góc nghiêng (AngleX)</span>
-            <strong id="valAngle" style="font-size:24px;font-variant-numeric:tabular-nums;">0.00°</strong>
+
+        <div class="horizon-wrap">
+          <div class="horizon-box">
+            <div class="horizon-grid"></div>
+            <div class="bot-avatar" id="botAvatar">
+              <div class="bot-body"></div>
+              <div class="bot-wheel"></div>
+            </div>
           </div>
-          <div class="gauge-track">
-            <div class="gauge-thumb" id="angleThumb"></div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;">
+              <span style="font-size:11px;color:var(--muted);">Góc nghiêng (AngleX)</span>
+              <strong id="valAngle" style="font-size:26px;font-variant-numeric:tabular-nums;">0.00°</strong>
+            </div>
+            <div class="gauge-track"><div class="gauge-thumb" id="angleThumb"></div></div>
+            <div class="gauge-labels"><span>-35°</span><span>0°</span><span>+35°</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px;">
+              <span>Gyro: <b id="valGyro" style="color:var(--text);">0.0</b>°/s</span>
+              <span>PWM: <b id="valPwmTop" style="color:#fbbf24;">0</b></span>
+            </div>
           </div>
-          <div class="gauge-labels"><span>-35°</span><span>0°</span><span>+35°</span></div>
         </div>
-        <div class="grid-3">
-          <div class="stat">
-            <div class="label">Độ lệch góc</div>
-            <div class="value" id="valErr" style="color:#60a5fa;">0.0°</div>
-          </div>
-          <div class="stat">
-            <div class="label">PWM hiện tại</div>
-            <div class="value" id="valPwm" style="color:#fbbf24;">0</div>
-          </div>
-          <div class="stat">
-            <div class="label">Góc đặt</div>
-            <div class="value" id="valSet">0.0°</div>
-          </div>
+
+        <div class="g4">
+          <div class="kpi"><div class="lbl">Lệch góc</div><div class="val" id="valErr" style="color:#60a5fa;">0.0<span class="unit">°</span></div></div>
+          <div class="kpi"><div class="lbl">Góc đặt</div><div class="val" id="valSet">0.0<span class="unit">°</span></div></div>
+          <div class="kpi"><div class="lbl">PWM L/R</div><div class="val" id="valPwm" style="color:#fbbf24;">0</div></div>
+          <div class="kpi"><div class="lbl">Tốc độ</div><div class="val" id="valSpd" style="color:#34d399;">0</div></div>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title">
-          <span>Điều khiển chạy (giữ nút để di chuyển)</span>
-          <span id="driveModeLabel" style="color:var(--muted);">Dừng</span>
+        <div class="card-hdr">
+          <h2 class="card-title">Lái xe</h2>
+          <div class="seg">
+            <button id="modeBtnDpad" class="active" onclick="setDriveMode('dpad')">Phím D-Pad</button>
+            <button id="modeBtnJoy" onclick="setDriveMode('joy')">Joystick</button>
+          </div>
         </div>
-        <div class="dpad">
-          <div></div>
-          <button id="btnFwd" data-cmd="fwd">▲<small>Tới</small></button>
-          <div></div>
-          <button id="btnLeft" data-cmd="left">◄<small>Trái</small></button>
-          <button class="stop-btn" id="btnStop">■<small>Dừng</small></button>
-          <button id="btnRight" data-cmd="right">►<small>Phải</small></button>
-          <div></div>
-          <button id="btnBack" data-cmd="back">▼<small>Lùi</small></button>
-          <div></div>
+
+        <!-- D-Pad Mode -->
+        <div id="dpadWrap">
+          <div class="dpad">
+            <div></div>
+            <button id="btnFwd">▲<small>Tới</small></button>
+            <div></div>
+            <button id="btnLeft">◄<small>Trái</small></button>
+            <button class="stop-btn" id="btnStop">■<small>Dừng</small></button>
+            <button id="btnRight">►<small>Phải</small></button>
+            <div></div>
+            <button id="btnBack">▼<small>Lùi</small></button>
+            <div></div>
+          </div>
+        </div>
+
+        <!-- Joystick Mode -->
+        <div id="joyWrap" class="joy-wrap">
+          <div class="joy-base" id="joyBase">
+            <div class="joy-cross"></div>
+            <div class="joy-knob" id="joyKnob"></div>
+          </div>
+          <div class="joy-readout" id="joyReadout">X (Rẽ): 0% | Y (Ga): 0%</div>
+        </div>
+
+        <div class="slider-row">
+          <span style="font-size:11px;color:var(--muted);font-weight:700;white-space:nowrap;">Tốc độ lái:</span>
+          <input type="range" id="driveSpeed" min="20" max="100" value="60" oninput="onSpeedChange(this.value)" />
+          <strong id="driveSpeedVal" style="font-size:12px;width:36px;text-align:right;color:#60a5fa;">60%</strong>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title"><span>Chế độ cân bằng & nhanh</span></div>
-        <div class="grid-2" style="margin-bottom:8px;">
-          <button class="btn-success" onclick="sendCmd('on')">BẬT CÂN BẰNG (ON)</button>
-          <button class="btn-danger" onclick="sendCmd('off')">TẮT MOTOR (OFF)</button>
+        <div class="card-hdr">
+          <h2 class="card-title">Điều khiển an toàn & Hiệu chuẩn nhanh</h2>
+          <span id="driveModeLabel" class="badge">DỪNG</span>
         </div>
-        <div class="grid-2">
-          <button class="btn-dark" onclick="sendCmd('z')">Hiệu chuẩn Gyro (z)</button>
-          <button class="btn-dark" onclick="sendCmd('cal')">Lấy góc đứng (cal)</button>
+        <div class="g2" style="margin-bottom:8px;">
+          <button class="btn-ok" onclick="sendCmd('on')">BẬT CÂN BẰNG (ON)</button>
+          <button class="btn-err" onclick="emergencyStop()">DỪNG KHẨN (OFF)</button>
         </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title"><span>Kết nối MQTT Internet</span></div>
-        <label class="field">Broker WSS URL
-          <input class="text-in" id="mqttUrl" value="wss://broker.emqx.io:8084/mqtt" />
-        </label>
-        <div class="grid-2">
-          <label class="field">Topic Telemetry
-            <input class="text-in" id="topicTele" value="binh/balance_car/telemetry" />
-          </label>
-          <label class="field">Topic Command
-            <input class="text-in" id="topicCmd" value="binh/balance_car/cmd" />
-          </label>
-        </div>
-        <div class="grid-2">
-          <button id="btnConnect" onclick="toggleMqtt()">Kết nối MQTT</button>
-          <button class="btn-warning" id="btnSim" onclick="toggleSim()">Chạy mô phỏng</button>
+        <div class="g3">
+          <button class="btn-dark btn-sm" onclick="sendCmd('z')">Cal Gyro (z)</button>
+          <button class="btn-dark btn-sm" onclick="sendCmd('cal')">Góc đứng (cal)</button>
+          <button class="btn-dark btn-sm" onclick="sendCmd('sync')">Đồng bộ</button>
         </div>
       </div>
     </section>
 
-    <!-- TRANG 2: CHỈNH & DÒ PI & LƯU -->
+    <!-- ==================== TAB 2: PID & DÒ PI ==================== -->
     <section id="page-pid" class="page">
       <div class="card">
-        <div class="card-title">
-          <span>Chỉnh thông số (▲ Tăng / ▼ Giảm)</span>
-          <span style="font-size:11px;color:#34d399;">Ô cuối = Bước nhảy</span>
+        <div class="card-hdr">
+          <h2 class="card-title">Chế độ nhanh (Preset PID)</h2>
+          <span class="badge ok">1 chạm</span>
+        </div>
+        <div class="g3">
+          <button class="preset-btn" onclick="applyPreset(18, 0.0, 0.7, 18, 'Êm / An toàn')">
+            Êm ái<small>Kp 18 | Kd 0.7</small>
+          </button>
+          <button class="preset-btn" onclick="applyPreset(25, 0.0, 1.0, 20, 'Cân bằng chuẩn')">
+            Cân bằng<small>Kp 25 | Kd 1.0</small>
+          </button>
+          <button class="preset-btn" onclick="applyPreset(34, 0.02, 1.4, 24, 'Phản hồi gắt')">
+            Thể thao<small>Kp 34 | Kd 1.4</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2 class="card-title">Chỉnh PID (▲ Tăng / ▼ Giảm)</h2>
+          <span style="font-size:10.5px;color:#34d399;font-weight:700;">Cột cuối = Bước nhảy</span>
         </div>
 
         <div class="param-row">
@@ -424,39 +499,49 @@
           <input class="step-input" id="stepT" type="number" step="0.1" value="0.2" />
         </div>
 
-        <div class="btn-row" style="margin-top:10px;">
-          <button class="btn-success btn-block" onclick="saveToEsp32()">LƯU VÀO BỘ NHỚ ESP32 (SAVE_CFG)</button>
+        <div class="param-row">
+          <div class="param-name">Góc ngắt<small>Max Tilt (°)</small></div>
+          <div class="param-val" id="dispMax">40.0</div>
+          <button class="arrow-btn up" onclick="stepParam('max', 1)">▲</button>
+          <button class="arrow-btn dn" onclick="stepParam('max', -1)">▼</button>
+          <input class="step-input" id="stepMax" type="number" step="1" value="2" />
         </div>
-        <div class="grid-2" style="margin-top:8px;">
-          <button class="btn-dark" onclick="sendCmd('sync')">Đồng bộ từ ESP32</button>
-          <button class="btn-dark" onclick="pushAllPid()">Gửi lại tất cả PID</button>
+
+        <div class="btn-block" style="margin-top:8px;">
+          <button class="btn-ok btn-block" onclick="saveToEsp32()">LƯU CỐ ĐỊNH VÀO ESP32 (SAVE_CFG)</button>
+        </div>
+        <div class="g3" style="margin-top:8px;">
+          <button class="btn-dark btn-sm" onclick="pushAllPid()">Gửi tất cả</button>
+          <button class="btn-dark btn-sm" onclick="sendCmd('sync')">Đọc ESP32</button>
+          <button class="btn-dark btn-sm" onclick="saveLocalPreset()">Lưu trên ĐT</button>
         </div>
       </div>
 
+      <!-- Dò PI từng lượt kiểu PyCharm -->
       <div class="card">
-        <div class="card-title">
-          <span>Dò PI từng lượt (kiểu PyCharm)</span>
-          <span id="piScanProgress" style="color:#fbbf24;">0 / 12</span>
+        <div class="card-hdr">
+          <h2 class="card-title">Dò PI từng lượt (kiểu PyCharm)</h2>
+          <span class="badge warn" id="piScanProgress">0 / 12</span>
         </div>
 
-        <div class="grid-2" style="margin-bottom:8px;">
-          <label class="field" style="margin-bottom:0;">Thời gian/lượt (ms)
+        <div class="g2" style="margin-bottom:8px;">
+          <label class="field" style="margin:0;">Thời gian/lượt (ms)
             <input class="text-in" id="piDurMs" type="number" step="100" value="2000" />
           </label>
-          <label class="field" style="margin-bottom:0;">Số lượt dò PI
+          <label class="field" style="margin:0;">Số lượt dò
             <input class="text-in" id="piTrials" type="number" step="1" value="12" />
           </label>
         </div>
 
-        <div class="grid-2" style="margin-bottom:8px;">
-          <label class="field" style="margin-bottom:0;">Kp min .. max
-            <div style="display:flex;gap:6px;margin-top:4px;">
+        <div class="g2" style="margin-bottom:8px;">
+          <label class="field" style="margin:0;">Kp min .. max
+            <div style="display:flex;gap:5px;margin-top:4px;">
               <input class="step-input" id="kpMin" type="number" step="1" value="12" />
               <input class="step-input" id="kpMax" type="number" step="1" value="38" />
             </div>
           </label>
-          <label class="field" style="margin-bottom:0;">Ki min .. max
-            <div style="display:flex;gap:6px;margin-top:4px;">
+          <label class="field" style="margin:0;">Ki min .. max
+            <div style="display:flex;gap:5px;margin-top:4px;">
               <input class="step-input" id="kiMin" type="number" step="0.01" value="0" />
               <input class="step-input" id="kiMax" type="number" step="0.01" value="0.15" />
             </div>
@@ -465,65 +550,202 @@
 
         <div class="best-box" id="bestPiBox">
           <strong>Bộ PI tốt nhất: Chưa có</strong>
-          <span style="color:var(--muted);">Giữ nhẹ hai bên xe khi chạy dò PI để tránh ngã mạnh.</span>
+          <span style="color:var(--muted);">Giữ nhẹ hai bên hông xe khi chạy dò PI để tránh ngã mạnh.</span>
         </div>
 
-        <div class="grid-2" style="margin-bottom:8px;">
+        <div class="g2" style="margin-bottom:8px;">
           <button id="btnPiScan" onclick="togglePiScan()">Bắt đầu dò PI</button>
-          <button class="btn-dark" onclick="applyBestPi()">Nạp bộ PI tốt nhất</button>
+          <button class="btn-dark" onclick="applyBestPi()">Nạp bộ tốt nhất</button>
         </div>
-        <button class="btn-warning btn-block" onclick="runSinglePiTrial()">Thử 1 lượt PI hiện tại</button>
+        <button class="btn-warn btn-block" onclick="runSinglePiTrial()">Thử 1 lượt PI hiện tại</button>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: ĐỒ THỊ & LOG ==================== -->
+    <section id="page-chart" class="page">
+      <div class="card">
+        <div class="card-hdr">
+          <h2 class="card-title">Đồ thị trực tiếp (Oscilloscope)</h2>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-dark btn-sm" id="btnPauseChart" onclick="toggleChartPause()">Tạm dừng</button>
+            <button class="btn-dark btn-sm" onclick="clearChart()">Xóa</button>
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="scopeCanvas" class="scope" width="520" height="195"></canvas>
+        </div>
+        <div class="legend">
+          <span><i class="swatch" style="background:#3b82f6;"></i>AngleX (°)</span>
+          <span><i class="swatch" style="background:#10b981;"></i>Setpoint (°)</span>
+          <span><i class="swatch" style="background:#f59e0b;"></i>PWM / 10</span>
+        </div>
       </div>
 
       <div class="card">
-        <div class="card-title"><span>Nhật ký lệnh / phản hồi</span></div>
+        <div class="card-hdr">
+          <h2 class="card-title">Thống kê phiên chạy</h2>
+          <button class="btn-dark btn-sm" onclick="resetStats()">Reset</button>
+        </div>
+        <div class="g3">
+          <div class="kpi"><div class="lbl">Lệch max</div><div class="val" id="stMaxErr" style="color:#f87171;">0.0<span class="unit">°</span></div></div>
+          <div class="kpi"><div class="lbl">Số gói</div><div class="val" id="stPkts" style="color:#60a5fa;">0</div></div>
+          <div class="kpi"><div class="lbl">Tần số</div><div class="val" id="stHz" style="color:#34d399;">0<span class="unit">Hz</span></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2 class="card-title">Nhật ký dữ liệu & lệnh</h2>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-cyan btn-sm" onclick="exportCsv()">Xuất CSV</button>
+            <button class="btn-dark btn-sm" onclick="clearLog()">Xóa log</button>
+          </div>
+        </div>
         <div class="log-box" id="logBox">Sẵn sàng. Topic mặc định: binh/balance_car/cmd</div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: CÀI ĐẶT & MQTT ==================== -->
+    <section id="page-settings" class="page">
+      <div class="card">
+        <div class="card-hdr">
+          <h2 class="card-title">Kết nối MQTT Internet</h2>
+          <span class="badge" id="mqttBadge">OFFLINE</span>
+        </div>
+        <label class="field">Broker WSS URL
+          <input class="text-in" id="mqttUrl" value="wss://broker.emqx.io:8084/mqtt" />
+        </label>
+        <label class="field">Topic Telemetry (ESP32 gửi lên)
+          <input class="text-in" id="topicTele" value="binh/balance_car/telemetry" />
+        </label>
+        <label class="field">Topic Status (trạng thái ESP32)
+          <input class="text-in" id="topicStatus" value="binh/balance_car/status" />
+        </label>
+        <label class="field">Topic Command (App gửi xuống ESP32)
+          <input class="text-in" id="topicCmd" value="binh/balance_car/cmd" />
+        </label>
+        <div class="g2" style="margin-top:6px;">
+          <button id="btnConnect" onclick="toggleMqtt()">Kết nối MQTT</button>
+          <button class="btn-warn" id="btnSim" onclick="toggleSim()">Chạy mô phỏng</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2 class="card-title">Kiểm tra phần cứng nhanh</h2>
+        </div>
+        <div class="g2" style="margin-bottom:8px;">
+          <button class="btn-dark btn-sm" onclick="sendCmd('z')">Hiệu chuẩn Gyro (z)</button>
+          <button class="btn-dark btn-sm" onclick="sendCmd('cal')">Lấy góc đứng (cal)</button>
+        </div>
+        <div class="g2">
+          <button class="btn-dark btn-sm" onclick="sendCmd('test_l')">Test Motor Trái</button>
+          <button class="btn-dark btn-sm" onclick="sendCmd('test_r')">Test Motor Phải</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr"><h2 class="card-title">Gửi lệnh tùy chỉnh</h2></div>
+        <div style="display:flex;gap:8px;">
+          <input class="text-in" id="customCmd" placeholder="Ví dụ: p26, w22, t-0.5, sync..." />
+          <button class="btn-purple" style="white-space:nowrap;" onclick="sendCustomCmd()">Gửi</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr"><h2 class="card-title">Tùy chọn ứng dụng</h2></div>
+        <div class="toggle-switch">
+          <span>Rung phản hồi khi bấm nút (Haptic)</span>
+          <input type="checkbox" id="optVibrate" checked />
+        </div>
+        <div class="toggle-switch">
+          <span>Tự động lưu cấu hình MQTT trên ĐT</span>
+          <input type="checkbox" id="optSaveLocal" checked />
+        </div>
+        <div class="g2" style="margin-top:6px;">
+          <button class="btn-dark btn-sm" onclick="saveSettingsLocal()">Lưu cài đặt ĐT</button>
+          <button class="btn-dark btn-sm" onclick="resetDefaults()">Khôi phục mặc định</button>
+        </div>
       </div>
     </section>
   </main>
 
   <nav class="bottom-nav">
     <button class="active" id="tabDrive" onclick="switchPage('drive')">
-      <span class="ico">🕹️</span>
-      <span>Điều khiển xe</span>
+      <span class="ico">🕹️</span><span>Điều khiển</span>
     </button>
     <button id="tabPid" onclick="switchPage('pid')">
-      <span class="ico">⚙️</span>
-      <span>Chỉnh PID & Lưu</span>
+      <span class="ico">🎛️</span><span>PID & Dò PI</span>
+    </button>
+    <button id="tabChart" onclick="switchPage('chart')">
+      <span class="ico">📈</span><span>Đồ thị & Log</span>
+    </button>
+    <button id="tabSettings" onclick="switchPage('settings')">
+      <span class="ico">⚙️</span><span>Cài đặt</span>
     </button>
   </nav>
 
   <script>
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      });
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
     }
 
-    const params = { kp: 25.0, ki: 0.0, kd: 1.0, w: 20, t: 0.0 };
-    let client = null;
-    let connected = false;
-    let simTimer = null;
-    let simAngle = 0;
-    let lastPwmVal = 0;
+    const STORAGE_KEY = "balcar_pro_cfg_v2";
+    const params = { kp: 25.0, ki: 0.0, kd: 1.0, w: 20, t: 0.0, max: 40.0 };
+    let client = null, connected = false, simTimer = null;
+    let simAngle = 0, simVel = 0, simDrive = 0, lastPwmVal = 0;
 
-    // Trạng thái dò PI từng lượt (kiểu PyCharm)
-    let piScanning = false;
-    let piStopFlag = false;
-    let bestPi = null; // { kp, ki, kd, cost }
-    let activeTrial = null; // { kp, ki, kd, startMs, endMs, itae, jerk, maxErr, fell }
+    // Telemetry history for chart & CSV
+    const MAX_PTS = 140;
+    const chartData = { ang: [], set: [], pwm: [] };
+    const csvRows = [["time", "ang", "set", "err", "gyro", "pwm"]];
+    let chartPaused = false;
+    let pktCount = 0, maxErrSeen = 0, hzWindowCount = 0, lastHzMs = Date.now();
+
+    // PI scan state
+    let piScanning = false, piStopFlag = false, bestPi = null, activeTrial = null;
+
+    // Toast & Haptic
+    let toastTimer = null;
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 1500);
+    }
+    function vibe(ms = 12) {
+      if (document.getElementById("optVibrate")?.checked && navigator.vibrate) navigator.vibrate(ms);
+    }
 
     function addLog(msg) {
       const box = document.getElementById("logBox");
       const ts = new Date().toLocaleTimeString("vi-VN");
       box.innerHTML = `[${ts}] ${msg}<br>` + box.innerHTML;
+      if (box.innerHTML.length > 18000) box.innerHTML = box.innerHTML.slice(0, 12000);
     }
+    function clearLog() { document.getElementById("logBox").innerHTML = "Đã xóa log."; }
 
     function switchPage(name) {
-      document.getElementById("page-drive").classList.toggle("active", name === "drive");
-      document.getElementById("page-pid").classList.toggle("active", name === "pid");
-      document.getElementById("tabDrive").classList.toggle("active", name === "drive");
-      document.getElementById("tabPid").classList.toggle("active", name === "pid");
+      vibe(8);
+      ["drive", "pid", "chart", "settings"].forEach((p) => {
+        document.getElementById("page-" + p).classList.toggle("active", p === name);
+        const tabId = "tab" + p.charAt(0).toUpperCase() + p.slice(1);
+        document.getElementById(tabId).classList.toggle("active", p === name);
+      });
+      if (name === "chart") drawScope();
+    }
+
+    function setDriveMode(mode) {
+      vibe(10);
+      document.getElementById("modeBtnDpad").classList.toggle("active", mode === "dpad");
+      document.getElementById("modeBtnJoy").classList.toggle("active", mode === "joy");
+      document.getElementById("dpadWrap").style.display = mode === "dpad" ? "block" : "none";
+      document.getElementById("joyWrap").classList.toggle("active", mode === "joy");
+    }
+
+    function onSpeedChange(val) {
+      document.getElementById("driveSpeedVal").textContent = val + "%";
     }
 
     function renderParams() {
@@ -532,58 +754,18 @@
       document.getElementById("dispKd").textContent = params.kd.toFixed(3);
       document.getElementById("dispW").textContent = Math.round(params.w);
       document.getElementById("dispT").textContent = params.t.toFixed(2);
-      document.getElementById("valSet").textContent = params.t.toFixed(1) + "°";
-    }
-
-    function updateTelemetry(d) {
-      const ang = Number(d.ang ?? 0);
-      const err = Number(d.err ?? (params.t - ang));
-      const pwm = Math.round(Number(d.out ?? 0));
-      const set = Number(d.set ?? params.t);
-
-      document.getElementById("valAngle").textContent = ang.toFixed(2) + "°";
-      document.getElementById("valErr").textContent = err.toFixed(1) + "°";
-      document.getElementById("valPwm").textContent = pwm;
-      document.getElementById("valSet").textContent = set.toFixed(1) + "°";
-
-      const clamped = Math.max(-35, Math.min(35, ang));
-      const pct = ((clamped + 35) / 70) * 100;
-      document.getElementById("angleThumb").style.left = pct + "%";
-
-      const badge = document.getElementById("tripBadge");
-      if (d.trip == 1) {
-        badge.textContent = "NGÃ / NGẮT";
-        badge.style.color = "#ef4444";
-      } else if (d.on == 1) {
-        badge.textContent = "ĐANG CÂN BẰNG";
-        badge.style.color = "#10b981";
-      } else {
-        badge.textContent = "ĐANG TẮT";
-        badge.style.color = "#94a3b8";
-      }
-
-      // Tích lũy chỉ số cho lượt dò PI đang chạy
-      if (activeTrial) {
-        const now = Date.now();
-        const dtSec = Math.max(0.01, (now - activeTrial.lastMs) / 1000);
-        const tSec = Math.max(0.05, (now - activeTrial.startMs) / 1000);
-        const absErr = Math.abs(err);
-        const dPwm = pwm - lastPwmVal;
-        activeTrial.itae += tSec * absErr * dtSec;
-        activeTrial.jerk += dPwm * dPwm;
-        if (absErr > activeTrial.maxErr) activeTrial.maxErr = absErr;
-        if (absErr > 35 || d.trip == 1) activeTrial.fell = true;
-        activeTrial.lastMs = now;
-      }
-      lastPwmVal = pwm;
+      document.getElementById("dispMax").textContent = params.max.toFixed(1);
+      document.getElementById("valSet").innerHTML = params.t.toFixed(1) + '<span class="unit">°</span>';
     }
 
     function stepParam(key, dir) {
-      const stepMap = { kp: "stepKp", ki: "stepKi", kd: "stepKd", w: "stepW", t: "stepT" };
+      vibe(10);
+      const stepMap = { kp: "stepKp", ki: "stepKi", kd: "stepKd", w: "stepW", t: "stepT", max: "stepMax" };
       const step = parseFloat(document.getElementById(stepMap[key]).value) || 0.1;
       let val = params[key] + dir * step;
       if (key === "kp" || key === "ki" || key === "kd") val = Math.max(0, val);
       if (key === "w") val = Math.max(0, Math.min(255, Math.round(val)));
+      if (key === "max") val = Math.max(10, Math.min(85, val));
       params[key] = Number(val.toFixed(4));
       renderParams();
 
@@ -592,30 +774,65 @@
         ki: `i${params.ki}`,
         kd: `d${params.kd}`,
         w: `w${params.w}`,
-        t: `t${params.t}`
+        t: `t${params.t}`,
+        max: `max${params.max}`
       };
       sendCmd(cmdMap[key]);
     }
 
+    function applyPreset(kp, ki, kd, w, name) {
+      vibe(15);
+      params.kp = kp; params.ki = ki; params.kd = kd; params.w = w;
+      renderParams();
+      pushAllPid();
+      toast(`Đã nạp preset: ${name}`);
+      addLog(`Preset "${name}" → Kp=${kp}, Ki=${ki}, Kd=${kd}, W=${w}`);
+    }
+
     function pushAllPid() {
       sendCmd(`SET_ALL:${params.kp.toFixed(4)},${params.ki.toFixed(4)},${params.kd.toFixed(4)},${Math.round(params.w)},${params.t.toFixed(3)}`);
+      toast("Đã gửi toàn bộ PID");
     }
 
     function saveToEsp32() {
+      vibe(20);
       pushAllPid();
-      setTimeout(() => sendCmd("SAVE_CFG"), 80);
+      setTimeout(() => sendCmd("SAVE_CFG"), 90);
+      toast("Đã gửi lệnh LƯU ESP32");
+    }
+
+    function emergencyStop() {
+      vibe(40);
+      piStopFlag = true;
+      simDrive = 0;
+      document.getElementById("driveModeLabel").textContent = "DỪNG KHẨN";
+      sendCmd("off");
+      sendCmd("stop");
+      toast("ĐÃ DỪNG KHẨN CẤP!");
     }
 
     function sendCmd(cmd) {
       const topic = document.getElementById("topicCmd").value.trim();
       if (connected && client) {
         client.publish(topic, cmd);
-        addLog(`Gửi [${topic}] → ${cmd}`);
+        addLog(`→ [${topic}] ${cmd}`);
       } else if (simTimer) {
-        addLog(`[Mô phỏng] [${topic}] → ${cmd}`);
+        if (cmd === "fwd") simDrive = 1;
+        else if (cmd === "back") simDrive = -1;
+        else if (cmd === "stop" || cmd === "off") simDrive = 0;
+        addLog(`[Mô phỏng] → ${cmd}`);
       } else {
-        addLog(`Chưa kết nối MQTT (bỏ qua: ${cmd})`);
+        addLog(`(Offline) bỏ qua: ${cmd}`);
       }
+    }
+
+    function sendCustomCmd() {
+      const el = document.getElementById("customCmd");
+      const c = el.value.trim();
+      if (!c) return;
+      sendCmd(c);
+      toast("Đã gửi: " + c);
+      el.value = "";
     }
 
     function setStatus(mode, text, sub) {
@@ -623,47 +840,192 @@
       dot.className = "dot" + (mode === "on" ? " on" : mode === "sim" ? " sim" : "");
       document.getElementById("statusText").textContent = text;
       document.getElementById("subStatus").textContent = sub;
+      const mb = document.getElementById("mqttBadge");
+      mb.textContent = text.toUpperCase();
+      mb.className = "badge " + (mode === "on" ? "ok" : mode === "sim" ? "warn" : "err");
     }
 
+    function updateTelemetry(d) {
+      const ang = Number(d.ang ?? 0);
+      const set = Number(d.set ?? params.t);
+      const err = Number(d.err ?? (set - ang));
+      const gyro = Number(d.gyro ?? 0);
+      const pwm = Math.round(Number(d.out ?? 0));
+      const spd = Math.round(Number(d.spd ?? Math.abs(pwm) / 2.55));
+      const vbat = d.vbat !== undefined ? Number(d.vbat) : null;
+
+      document.getElementById("valAngle").textContent = ang.toFixed(2) + "°";
+      document.getElementById("valGyro").textContent = gyro.toFixed(1);
+      document.getElementById("valPwmTop").textContent = pwm;
+      document.getElementById("valErr").innerHTML = err.toFixed(1) + '<span class="unit">°</span>';
+      document.getElementById("valSet").innerHTML = set.toFixed(1) + '<span class="unit">°</span>';
+      document.getElementById("valPwm").textContent = pwm;
+      document.getElementById("valSpd").textContent = spd;
+      if (vbat !== null && !isNaN(vbat) && vbat > 0) {
+        document.getElementById("hdrBat").textContent = vbat.toFixed(1) + "V";
+      }
+
+      // Visual horizon tilt
+      const clamped = Math.max(-40, Math.min(40, ang));
+      document.getElementById("botAvatar").style.transform = `rotate(${clamped}deg)`;
+      const pct = ((Math.max(-35, Math.min(35, ang)) + 35) / 70) * 100;
+      document.getElementById("angleThumb").style.left = pct + "%";
+
+      const badge = document.getElementById("tripBadge");
+      if (d.trip == 1) {
+        badge.textContent = "NGÃ / NGẮT"; badge.className = "badge err";
+      } else if (d.on == 1) {
+        badge.textContent = "ĐANG CÂN BẰNG"; badge.className = "badge ok";
+      } else {
+        badge.textContent = "ĐANG TẮT"; badge.className = "badge";
+      }
+
+      // Stats
+      pktCount++; hzWindowCount++;
+      if (Math.abs(err) > maxErrSeen) maxErrSeen = Math.abs(err);
+      document.getElementById("stPkts").textContent = pktCount;
+      document.getElementById("stMaxErr").innerHTML = maxErrSeen.toFixed(1) + '<span class="unit">°</span>';
+      const nowMs = Date.now();
+      if (nowMs - lastHzMs >= 1000) {
+        document.getElementById("stHz").innerHTML = hzWindowCount + '<span class="unit">Hz</span>';
+        hzWindowCount = 0; lastHzMs = nowMs;
+      }
+
+      // Chart & CSV
+      if (!chartPaused) {
+        chartData.ang.push(ang);
+        chartData.set.push(set);
+        chartData.pwm.push(pwm / 10);
+        if (chartData.ang.length > MAX_PTS) {
+          chartData.ang.shift(); chartData.set.shift(); chartData.pwm.shift();
+        }
+        if (document.getElementById("page-chart").classList.contains("active")) drawScope();
+      }
+      if (csvRows.length < 3000) {
+        csvRows.push([new Date().toISOString(), ang.toFixed(2), set.toFixed(2), err.toFixed(2), gyro.toFixed(1), pwm]);
+      }
+
+      // PI scan cost accumulation
+      if (activeTrial) {
+        const dtSec = Math.max(0.01, (nowMs - activeTrial.lastMs) / 1000);
+        const tSec = Math.max(0.05, (nowMs - activeTrial.startMs) / 1000);
+        const absErr = Math.abs(err);
+        const dPwm = pwm - lastPwmVal;
+        activeTrial.itae += tSec * absErr * dtSec;
+        activeTrial.jerk += dPwm * dPwm;
+        if (absErr > activeTrial.maxErr) activeTrial.maxErr = absErr;
+        if (absErr > 35 || d.trip == 1) activeTrial.fell = true;
+        activeTrial.lastMs = nowMs;
+      }
+      lastPwmVal = pwm;
+    }
+
+    function drawScope() {
+      const canvas = document.getElementById("scopeCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid
+      ctx.strokeStyle = "rgba(148,163,184,0.14)";
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        const y = (h / 4) * i;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+      // Center zero line
+      ctx.strokeStyle = "rgba(148,163,184,0.35)";
+      ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+
+      const drawLine = (arr, color, scale = 2.4) => {
+        if (arr.length < 2) return;
+        ctx.strokeStyle = color; ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < arr.length; i++) {
+          const x = (i / (MAX_PTS - 1)) * w;
+          const y = Math.max(4, Math.min(h - 4, h / 2 - arr[i] * scale));
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      };
+      drawLine(chartData.pwm, "#f59e0b", 2.2);
+      drawLine(chartData.set, "#10b981", 2.4);
+      drawLine(chartData.ang, "#3b82f6", 2.4);
+    }
+
+    function toggleChartPause() {
+      chartPaused = !chartPaused;
+      document.getElementById("btnPauseChart").textContent = chartPaused ? "Tiếp tục" : "Tạm dừng";
+    }
+    function clearChart() {
+      chartData.ang.length = 0; chartData.set.length = 0; chartData.pwm.length = 0; drawScope();
+    }
+    function resetStats() { pktCount = 0; maxErrSeen = 0; document.getElementById("stPkts").textContent = "0"; document.getElementById("stMaxErr").innerHTML = '0.0<span class="unit">°</span>'; }
+
+    function exportCsv() {
+      if (csvRows.length <= 1) { toast("Chưa có dữ liệu để xuất"); return; }
+      const csv = csvRows.map((r) => r.join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "balcar_telemetry.csv"; a.click();
+      URL.revokeObjectURL(url);
+      toast("Đã xuất balcar_telemetry.csv");
+    }
+
+    // MQTT
     function toggleMqtt() {
       if (client && connected) {
-        client.end(true);
-        client = null;
-        connected = false;
+        client.end(true); client = null; connected = false;
         document.getElementById("btnConnect").textContent = "Kết nối MQTT";
-        setStatus("off", "Offline", "Đã ngắt kết nối MQTT");
+        setStatus("off", "Offline", "Đã ngắt MQTT");
         addLog("Đã ngắt kết nối MQTT.");
         return;
       }
       if (simTimer) toggleSim();
+      if (document.getElementById("optSaveLocal").checked) saveSettingsLocal();
 
       const url = document.getElementById("mqttUrl").value.trim();
       const topicTele = document.getElementById("topicTele").value.trim();
-      const cid = "BalCarWeb_" + Math.random().toString(16).slice(2, 8);
+      const topicStatus = document.getElementById("topicStatus").value.trim();
+      const cid = "BalCarPro_" + Math.random().toString(16).slice(2, 8);
 
-      setStatus("off", "Connecting...", url);
-      addLog("Đang kết nối " + url);
+      setStatus("off", "Đang nối...", url);
+      addLog("Kết nối → " + url);
 
-      client = mqtt.connect(url, { clientId: cid, clean: true, connectTimeout: 5000 });
+      client = mqtt.connect(url, { clientId: cid, clean: true, connectTimeout: 6000 });
       client.on("connect", () => {
         connected = true;
         document.getElementById("btnConnect").textContent = "Ngắt MQTT";
-        setStatus("on", "Online", "Đã kết nối Internet MQTT");
+        setStatus("on", "Online", document.getElementById("topicCmd").value.trim());
         client.subscribe(topicTele);
-        addLog("Kết nối MQTT thành công! Đã nghe " + topicTele);
+        if (topicStatus) client.subscribe(topicStatus);
+        addLog("MQTT Online! Sub: " + topicTele);
+        toast("Kết nối MQTT thành công");
         sendCmd("sync");
       });
       client.on("message", (t, payload) => {
+        const str = payload.toString();
         try {
-          const data = JSON.parse(payload.toString());
-          updateTelemetry(data);
+          const data = JSON.parse(str);
+          if (t === topicStatus) {
+            if (typeof data.kp === "number") params.kp = data.kp;
+            if (typeof data.ki === "number") params.ki = data.ki;
+            if (typeof data.kd === "number") params.kd = data.kd;
+            if (typeof data.w === "number") params.w = data.w;
+            if (typeof data.set === "number") params.t = data.set;
+            if (typeof data.max === "number") params.max = data.max;
+            renderParams();
+            addLog(`Status: ${str}`);
+          } else {
+            updateTelemetry(data);
+          }
         } catch (e) {
-          addLog("Nhận: " + payload.toString());
+          addLog(`Nhận [${t}]: ${str}`);
         }
       });
-      client.on("error", (err) => {
-        addLog("Lỗi MQTT: " + err.message);
-      });
+      client.on("error", (err) => addLog("Lỗi MQTT: " + err.message));
       client.on("close", () => {
         if (connected) {
           connected = false;
@@ -676,81 +1038,54 @@
     function toggleSim() {
       const btn = document.getElementById("btnSim");
       if (simTimer) {
-        clearInterval(simTimer);
-        simTimer = null;
+        clearInterval(simTimer); simTimer = null;
         btn.textContent = "Chạy mô phỏng";
         setStatus("off", "Offline", "Đã dừng mô phỏng");
         return;
       }
       if (connected) toggleMqtt();
       btn.textContent = "Dừng mô phỏng";
-      setStatus("sim", "Mô phỏng", "Đang giả lập dữ liệu ESP32");
-      addLog("Đã bật chế độ mô phỏng.");
+      setStatus("sim", "Mô phỏng", "Giả lập ESP32 trực tiếp");
+      addLog("Bật chế độ mô phỏng.");
       simTimer = setInterval(() => {
-        simAngle += (Math.random() - 0.5) * 1.6 - simAngle * 0.15;
-        const err = params.t - simAngle;
-        const out = Math.max(-255, Math.min(255, err * params.kp));
-        updateTelemetry({ ang: simAngle, err, out, set: params.t, on: 1, trip: 0 });
-      }, 100);
+        const target = params.t + simDrive * 3.5;
+        const err = target - simAngle;
+        const acc = err * 0.28 - simVel * 0.16 + (Math.random() - 0.5) * 0.7;
+        simVel += acc; simAngle += simVel;
+        const pwm = Math.max(-255, Math.min(255, err * params.kp));
+        updateTelemetry({ ang: simAngle, err, set: params.t, gyro: simVel * 12, out: pwm, vbat: 12.2 + (Math.random() - 0.5) * 0.1, on: 1, trip: Math.abs(simAngle) > params.max ? 1 : 0 });
+      }, 65);
     }
 
-    // Dò PI thủ công kiểu PyCharm
-    function sleep(ms) {
-      return new Promise((r) => setTimeout(r, ms));
-    }
-
-    function randRange(min, max) {
-      return min + Math.random() * (max - min);
-    }
+    // Dò PI kiểu PyCharm
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const randRange = (a, b) => a + Math.random() * (b - a);
 
     function proposePi(step, total) {
       const kpMin = parseFloat(document.getElementById("kpMin").value) || 8;
       const kpMax = parseFloat(document.getElementById("kpMax").value) || 45;
       const kiMin = parseFloat(document.getElementById("kiMin").value) || 0;
       const kiMax = parseFloat(document.getElementById("kiMax").value) || 0.25;
-
       let kp, ki;
       if (!bestPi || bestPi.cost >= 500 || step <= Math.ceil(total / 2)) {
-        kp = randRange(kpMin, kpMax);
-        ki = randRange(kiMin, kiMax);
+        kp = randRange(kpMin, kpMax); ki = randRange(kiMin, kiMax);
       } else {
         const scale = Math.max(0.1, 0.35 * (1 - step / total));
         kp = Math.min(kpMax, Math.max(kpMin, bestPi.kp + randRange(-1, 1) * (kpMax - kpMin) * scale));
         ki = Math.min(kiMax, Math.max(kiMin, bestPi.ki + randRange(-1, 1) * (kiMax - kiMin) * scale));
       }
-      return {
-        kp: Number(kp.toFixed(3)),
-        ki: Number(ki.toFixed(4)),
-        kd: params.kd
-      };
+      return { kp: Number(kp.toFixed(3)), ki: Number(ki.toFixed(4)), kd: params.kd };
     }
 
     async function runTrialOnce(cand, durMs) {
-      params.kp = cand.kp;
-      params.ki = cand.ki;
-      renderParams();
-      sendCmd(`p${cand.kp}`);
-      await sleep(50);
-      sendCmd(`i${cand.ki}`);
-      await sleep(50);
+      params.kp = cand.kp; params.ki = cand.ki; renderParams();
+      sendCmd(`p${cand.kp}`); await sleep(50);
+      sendCmd(`i${cand.ki}`); await sleep(50);
       sendCmd("on");
-
       const now = Date.now();
-      activeTrial = {
-        kp: cand.kp,
-        ki: cand.ki,
-        kd: cand.kd,
-        startMs: now,
-        lastMs: now,
-        itae: 0,
-        jerk: 0,
-        maxErr: 0,
-        fell: false
-      };
-
+      activeTrial = { kp: cand.kp, ki: cand.ki, kd: cand.kd, startMs: now, lastMs: now, itae: 0, jerk: 0, maxErr: 0, fell: false };
       await sleep(durMs);
-      const t = activeTrial;
-      activeTrial = null;
+      const t = activeTrial; activeTrial = null;
       sendCmd("off");
 
       const cost = t.itae + 0.0005 * t.jerk + 0.25 * t.maxErr + (t.fell ? 1000 : 0);
@@ -761,7 +1096,7 @@
           `<strong>Bộ PI tốt nhất: Kp=${bestPi.kp} | Ki=${bestPi.ki} (Kd=${bestPi.kd})</strong>` +
           `<span>Điểm lỗi thấp nhất: ${bestPi.cost.toFixed(3)}</span>`;
       }
-      addLog(`Lượt PI Kp=${t.kp}, Ki=${t.ki} → Cost=${cost.toFixed(3)} ${t.fell ? "[NGÃ]" : "[ỔN]"} ${isBest ? "★ BEST" : ""}`);
+      addLog(`Dò PI Kp=${t.kp}, Ki=${t.ki} → Cost=${cost.toFixed(3)} ${t.fell ? "[NGÃ]" : "[ỔN]"} ${isBest ? "★ BEST" : ""}`);
     }
 
     async function runSinglePiTrial() {
@@ -772,64 +1107,46 @@
 
     async function togglePiScan() {
       const btn = document.getElementById("btnPiScan");
-      if (piScanning) {
-        piStopFlag = true;
-        btn.textContent = "Đang dừng...";
-        return;
-      }
+      if (piScanning) { piStopFlag = true; btn.textContent = "Đang dừng..."; return; }
       const durMs = Math.max(500, parseInt(document.getElementById("piDurMs").value, 10) || 2000);
       const total = Math.max(1, parseInt(document.getElementById("piTrials").value, 10) || 12);
-
-      piScanning = true;
-      piStopFlag = false;
-      btn.textContent = "Dừng dò PI";
-      btn.classList.add("btn-danger");
+      piScanning = true; piStopFlag = false;
+      btn.textContent = "Dừng dò PI"; btn.classList.add("btn-err");
 
       for (let i = 1; i <= total; i++) {
         if (piStopFlag) break;
         document.getElementById("piScanProgress").textContent = `${i} / ${total}`;
-        const cand = proposePi(i, total);
-        await runTrialOnce(cand, durMs);
+        await runTrialOnce(proposePi(i, total), durMs);
         await sleep(300);
       }
-
-      piScanning = false;
-      piStopFlag = false;
-      activeTrial = null;
+      piScanning = false; piStopFlag = false; activeTrial = null;
       sendCmd("off");
-      btn.textContent = "Bắt đầu dò PI";
-      btn.classList.remove("btn-danger");
-      if (bestPi) {
-        applyBestPi();
-      }
+      btn.textContent = "Bắt đầu dò PI"; btn.classList.remove("btn-err");
+      if (bestPi) applyBestPi();
     }
 
     function applyBestPi() {
-      if (!bestPi) {
-        addLog("Chưa có bộ PI tốt nhất để nạp.");
-        return;
-      }
-      params.kp = bestPi.kp;
-      params.ki = bestPi.ki;
-      renderParams();
-      pushAllPid();
-      addLog(`Đã nạp bộ PI tốt nhất: Kp=${bestPi.kp}, Ki=${bestPi.ki}`);
+      if (!bestPi) { toast("Chưa có bộ tốt nhất"); return; }
+      params.kp = bestPi.kp; params.ki = bestPi.ki; renderParams(); pushAllPid();
+      toast("Đã nạp bộ PI tốt nhất");
     }
 
-    // Gắn sự kiện giữ nút cho D-pad
+    // D-Pad Hold
     function bindHold(id, cmd, label) {
       const el = document.getElementById(id);
       const start = (e) => {
-        e.preventDefault();
+        e.preventDefault(); vibe(12);
         el.classList.add("active-dir");
         document.getElementById("driveModeLabel").textContent = label;
+        const spd = document.getElementById("driveSpeed").value;
         sendCmd(cmd);
+        sendCmd(`spd${spd}`);
       };
       const end = (e) => {
         e.preventDefault();
         if (!el.classList.contains("active-dir")) return;
         el.classList.remove("active-dir");
-        document.getElementById("driveModeLabel").textContent = "Dừng";
+        document.getElementById("driveModeLabel").textContent = "DỪNG";
         sendCmd("stop");
       };
       el.addEventListener("pointerdown", start);
@@ -837,16 +1154,101 @@
       el.addEventListener("pointercancel", end);
       el.addEventListener("pointerleave", end);
     }
-    bindHold("btnFwd", "fwd", "Đang chạy tới");
-    bindHold("btnBack", "back", "Đang chạy lùi");
-    bindHold("btnLeft", "left", "Đang rẽ trái");
-    bindHold("btnRight", "right", "Đang rẽ phải");
+    bindHold("btnFwd", "fwd", "CHẠY TỚI");
+    bindHold("btnBack", "back", "CHẠY LÙI");
+    bindHold("btnLeft", "left", "RẼ TRÁI");
+    bindHold("btnRight", "right", "RẼ PHẢI");
     document.getElementById("btnStop").addEventListener("click", () => {
-      document.getElementById("driveModeLabel").textContent = "Dừng";
+      vibe(18);
+      document.getElementById("driveModeLabel").textContent = "DỪNG";
       sendCmd("stop");
     });
 
+    // Virtual Joystick
+    (function initJoystick() {
+      const base = document.getElementById("joyBase");
+      const knob = document.getElementById("joyKnob");
+      const readout = document.getElementById("joyReadout");
+      let dragging = false, lastSentMs = 0;
+      const maxR = 64;
+
+      function updateJoy(clientX, clientY) {
+        const rect = base.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        let dx = clientX - cx, dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+        knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+
+        const xPct = Math.round((dx / maxR) * 100);
+        const yPct = Math.round((-dy / maxR) * 100);
+        readout.textContent = `X (Rẽ): ${xPct}% | Y (Ga): ${yPct}%`;
+
+        const now = Date.now();
+        if (now - lastSentMs >= 80) {
+          lastSentMs = now;
+          sendCmd(`joy:${xPct},${yPct}`);
+          simDrive = yPct / 100;
+        }
+      }
+      function endJoy() {
+        if (!dragging) return;
+        dragging = false;
+        knob.style.transform = "translate(-50%, -50%)";
+        readout.textContent = "X (Rẽ): 0% | Y (Ga): 0%";
+        simDrive = 0;
+        sendCmd("stop");
+      }
+      base.addEventListener("pointerdown", (e) => {
+        dragging = true; base.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY);
+      });
+      base.addEventListener("pointermove", (e) => { if (dragging) updateJoy(e.clientX, e.clientY); });
+      base.addEventListener("pointerup", endJoy);
+      base.addEventListener("pointercancel", endJoy);
+    })();
+
+    // LocalStorage persistence
+    function saveLocalPreset() {
+      saveSettingsLocal();
+      toast("Đã lưu thông số trên điện thoại");
+    }
+    function saveSettingsLocal() {
+      const cfg = {
+        params,
+        mqttUrl: document.getElementById("mqttUrl").value.trim(),
+        topicTele: document.getElementById("topicTele").value.trim(),
+        topicStatus: document.getElementById("topicStatus").value.trim(),
+        topicCmd: document.getElementById("topicCmd").value.trim(),
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+    }
+    function loadSettingsLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const cfg = JSON.parse(raw);
+        if (cfg.params) Object.assign(params, cfg.params);
+        if (cfg.mqttUrl) document.getElementById("mqttUrl").value = cfg.mqttUrl;
+        if (cfg.topicTele) document.getElementById("topicTele").value = cfg.topicTele;
+        if (cfg.topicStatus) document.getElementById("topicStatus").value = cfg.topicStatus;
+        if (cfg.topicCmd) document.getElementById("topicCmd").value = cfg.topicCmd;
+      } catch (e) {}
+    }
+    function resetDefaults() {
+      localStorage.removeItem(STORAGE_KEY);
+      Object.assign(params, { kp: 25.0, ki: 0.0, kd: 1.0, w: 20, t: 0.0, max: 40.0 });
+      document.getElementById("mqttUrl").value = "wss://broker.emqx.io:8084/mqtt";
+      document.getElementById("topicTele").value = "binh/balance_car/telemetry";
+      document.getElementById("topicStatus").value = "binh/balance_car/status";
+      document.getElementById("topicCmd").value = "binh/balance_car/cmd";
+      renderParams();
+      toast("Đã khôi phục mặc định");
+    }
+
+    loadSettingsLocal();
     renderParams();
+    drawScope();
   </script>
 </body>
 </html>
