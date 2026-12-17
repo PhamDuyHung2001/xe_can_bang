@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Xe Cân Bằng" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Xe Cân Bằng ESP32 — MQTT</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+      user-select: none;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; }
+    .brand small { color: var(--muted); font-size: 12px; display: block; }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--card);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--danger);
+    }
+    .dot.on { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .dot.sim { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
+
+    main { padding: 14px; max-width: 560px; margin: 0 auto; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin: 0 0 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .stat {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat .label { font-size: 11px; color: var(--muted); }
+    .stat .value { font-size: 20px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .angle-gauge {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .gauge-track {
+      position: relative;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ef4444 0%, #f59e0b 25%, #10b981 50%, #f59e0b 75%, #ef4444 100%);
+      margin: 10px 0 4px;
+    }
+    .gauge-thumb {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      border: 3px solid var(--bg);
+      transform: translate(-50%, -50%);
+      transition: left 0.08s linear;
+    }
+    .gauge-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      border: none;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 12px 14px;
+      color: #fff;
+      background: var(--primary);
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s;
+    }
+    button:active { transform: scale(0.97); opacity: 0.9; }
+    .btn-success { background: var(--success); }
+    .btn-danger { background: var(--danger); }
+    .btn-warning { background: var(--warning); color: #111827; }
+    .btn-dark { background: var(--card-2); border: 1px solid var(--border); color: var(--text); }
+    .btn-block { width: 100%; }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: 68px 68px 68px;
+      gap: 10px;
+      max-width: 300px;
+      margin: 6px auto 4px;
+    }
+    .dpad button {
+      font-size: 18px;
+      border-radius: 16px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+    .dpad button small { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .dpad button.active-dir { background: var(--primary); border-color: #60a5fa; }
+    .dpad .stop-btn { background: var(--danger); border-color: #f87171; }
+    .dpad .stop-btn small { color: #fee2e2; }
+
+    .param-row {
+      display: grid;
+      grid-template-columns: 1.25fr 0.9fr auto auto 0.75fr;
+      gap: 6px;
+      align-items: center;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      margin-bottom: 8px;
+    }
+    .param-name { font-size: 13px; font-weight: 700; }
+    .param-name small { display: block; font-size: 10px; color: var(--muted); font-weight: 500; }
+    .param-val {
+      font-size: 15px;
+      font-weight: 800;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      padding-right: 4px;
+    }
+    .arrow-btn {
+      padding: 10px 11px;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .arrow-btn.up { color: #34d399; }
+    .arrow-btn.dn { color: #f87171; }
+    .step-input {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 6px;
+      font-size: 12px;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    input.text-in {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 13px;
+      margin-top: 4px;
+    }
+    label.field { display: block; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+
+    .best-box {
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+    .best-box strong { color: #34d399; font-size: 13px; display: block; margin-bottom: 2px; }
+
+    .log-box {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #cbd5e1;
+      max-height: 120px;
+      overflow-y: auto;
+      user-select: text;
+    }
+
+    nav.bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      z-index: 30;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+      gap: 8px;
+    }
+    nav.bottom-nav button {
+      background: transparent;
+      color: var(--muted);
+      border-radius: 12px;
+      padding: 8px;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    nav.bottom-nav button.active {
+      background: rgba(59, 130, 246, 0.18);
+      color: #60a5fa;
+    }
+    nav.bottom-nav button span.ico { font-size: 18px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Xe Cân Bằng ESP32</h1>
+      <small id="subStatus">Chưa kết nối MQTT</small>
+    </div>
+    <div class="status-pill">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Offline</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- TRANG 1: ĐIỀU KHIỂN XE -->
+    <section id="page-drive" class="page active">
+      <div class="card">
+        <div class="card-title">
+          <span>Thông số trực tiếp</span>
+          <span id="tripBadge" style="color:#10b981;">AN TOÀN</span>
+        </div>
+        <div class="angle-gauge">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;">
+            <span style="font-size:12px;color:var(--muted);">Góc nghiêng (AngleX)</span>
+            <strong id="valAngle" style="font-size:24px;font-variant-numeric:tabular-nums;">0.00°</strong>
+          </div>
+          <div class="gauge-track">
+            <div class="gauge-thumb" id="angleThumb"></div>
+          </div>
+          <div class="gauge-labels"><span>-35°</span><span>0°</span><span>+35°</span></div>
+        </div>
+        <div class="grid-3">
+          <div class="stat">
+            <div class="label">Độ lệch góc</div>
+            <div class="value" id="valErr" style="color:#60a5fa;">0.0°</div>
+          </div>
+          <div class="stat">
+            <div class="label">PWM hiện tại</div>
+            <div class="value" id="valPwm" style="color:#fbbf24;">0</div>
+          </div>
+          <div class="stat">
+            <div class="label">Góc đặt</div>
+            <div class="value" id="valSet">0.0°</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Điều khiển chạy (giữ nút để di chuyển)</span>
+          <span id="driveModeLabel" style="color:var(--muted);">Dừng</span>
+        </div>
+        <div class="dpad">
+          <div></div>
+          <button id="btnFwd" data-cmd="fwd">▲<small>Tới</small></button>
+          <div></div>
+          <button id="btnLeft" data-cmd="left">◄<small>Trái</small></button>
+          <button class="stop-btn" id="btnStop">■<small>Dừng</small></button>
+          <button id="btnRight" data-cmd="right">►<small>Phải</small></button>
+          <div></div>
+          <button id="btnBack" data-cmd="back">▼<small>Lùi</small></button>
+          <div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Chế độ cân bằng & nhanh</span></div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          <button class="btn-success" onclick="sendCmd('on')">BẬT CÂN BẰNG (ON)</button>
+          <button class="btn-danger" onclick="sendCmd('off')">TẮT MOTOR (OFF)</button>
+        </div>
+        <div class="grid-2">
+          <button class="btn-dark" onclick="sendCmd('z')">Hiệu chuẩn Gyro (z)</button>
+          <button class="btn-dark" onclick="sendCmd('cal')">Lấy góc đứng (cal)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Kết nối MQTT Internet</span></div>
+        <label class="field">Broker WSS URL
+          <input class="text-in" id="mqttUrl" value="wss://broker.emqx.io:8084/mqtt" />
+        </label>
+        <div class="grid-2">
+          <label class="field">Topic Telemetry
+            <input class="text-in" id="topicTele" value="binh/balance_car/telemetry" />
+          </label>
+          <label class="field">Topic Command
+            <input class="text-in" id="topicCmd" value="binh/balance_car/cmd" />
+          </label>
+        </div>
+        <div class="grid-2">
+          <button id="btnConnect" onclick="toggleMqtt()">Kết nối MQTT</button>
+          <button class="btn-warning" id="btnSim" onclick="toggleSim()">Chạy mô phỏng</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRANG 2: CHỈNH & DÒ PI & LƯU -->
+    <section id="page-pid" class="page">
+      <div class="card">
+        <div class="card-title">
+          <span>Chỉnh thông số (▲ Tăng / ▼ Giảm)</span>
+          <span style="font-size:11px;color:#34d399;">Ô cuối = Bước nhảy</span>
+        </div>
+
+        <div class="param-row">
+          <div class="param-name">Kp<small>Lực đỡ góc</small></div>
+          <div class="param-val" id="dispKp">25.000</div>
+          <button class="arrow-btn up" onclick="stepParam('kp', 1)">▲</button>
+          <button class="arrow-btn dn" onclick="stepParam('kp', -1)">▼</button>
+          <input class="step-input" id="stepKp" type="number" step="0.1" value="1" />
+        </div>
+
+        <div class="param-row">
+          <div class="param-name">Ki<small>Tích phân</small></div>
+          <div class="param-val" id="dispKi">0.0000</div>
+          <button class="arrow-btn up" onclick="stepParam('ki', 1)">▲</button>
+          <button class="arrow-btn dn" onclick="stepParam('ki', -1)">▼</button>
+          <input class="step-input" id="stepKi" type="number" step="0.005" value="0.01" />
+        </div>
+
+        <div class="param-row">
+          <div class="param-name">Kd<small>Giảm chấn</small></div>
+          <div class="param-val" id="dispKd">1.000</div>
+          <button class="arrow-btn up" onclick="stepParam('kd', 1)">▲</button>
+          <button class="arrow-btn dn" onclick="stepParam('kd', -1)">▼</button>
+          <input class="step-input" id="stepKd" type="number" step="0.05" value="0.1" />
+        </div>
+
+        <div class="param-row">
+          <div class="param-name">PWM đệm<small>Bù ma sát (0..255)</small></div>
+          <div class="param-val" id="dispW">20</div>
+          <button class="arrow-btn up" onclick="stepParam('w', 1)">▲</button>
+          <button class="arrow-btn dn" onclick="stepParam('w', -1)">▼</button>
+          <input class="step-input" id="stepW" type="number" step="1" value="2" />
+        </div>
+
+        <div class="param-row">
+          <div class="param-name">Góc đặt<small>Setpoint (°)</small></div>
+          <div class="param-val" id="dispT">0.00</div>
+          <button class="arrow-btn up" onclick="stepParam('t', 1)">▲</button>
+          <button class="arrow-btn dn" onclick="stepParam('t', -1)">▼</button>
+          <input class="step-input" id="stepT" type="number" step="0.1" value="0.2" />
+        </div>
+
+        <div class="btn-row" style="margin-top:10px;">
+          <button class="btn-success btn-block" onclick="saveToEsp32()">LƯU VÀO BỘ NHỚ ESP32 (SAVE_CFG)</button>
+        </div>
+        <div class="grid-2" style="margin-top:8px;">
+          <button class="btn-dark" onclick="sendCmd('sync')">Đồng bộ từ ESP32</button>
+          <button class="btn-dark" onclick="pushAllPid()">Gửi lại tất cả PID</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Dò PI từng lượt (kiểu PyCharm)</span>
+          <span id="piScanProgress" style="color:#fbbf24;">0 / 12</span>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:8px;">
+          <label class="field" style="margin-bottom:0;">Thời gian/lượt (ms)
+            <input class="text-in" id="piDurMs" type="number" step="100" value="2000" />
+          </label>
+          <label class="field" style="margin-bottom:0;">Số lượt dò PI
+            <input class="text-in" id="piTrials" type="number" step="1" value="12" />
+          </label>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:8px;">
+          <label class="field" style="margin-bottom:0;">Kp min .. max
+            <div style="display:flex;gap:6px;margin-top:4px;">
+              <input class="step-input" id="kpMin" type="number" step="1" value="12" />
+              <input class="step-input" id="kpMax" type="number" step="1" value="38" />
+            </div>
+          </label>
+          <label class="field" style="margin-bottom:0;">Ki min .. max
+            <div style="display:flex;gap:6px;margin-top:4px;">
+              <input class="step-input" id="kiMin" type="number" step="0.01" value="0" />
+              <input class="step-input" id="kiMax" type="number" step="0.01" value="0.15" />
+            </div>
+          </label>
+        </div>
+
+        <div class="best-box" id="bestPiBox">
+          <strong>Bộ PI tốt nhất: Chưa có</strong>
+          <span style="color:var(--muted);">Giữ nhẹ hai bên xe khi chạy dò PI để tránh ngã mạnh.</span>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:8px;">
+          <button id="btnPiScan" onclick="togglePiScan()">Bắt đầu dò PI</button>
+          <button class="btn-dark" onclick="applyBestPi()">Nạp bộ PI tốt nhất</button>
+        </div>
+        <button class="btn-warning btn-block" onclick="runSinglePiTrial()">Thử 1 lượt PI hiện tại</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Nhật ký lệnh / phản hồi</span></div>
+        <div class="log-box" id="logBox">Sẵn sàng. Topic mặc định: binh/balance_car/cmd</div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="active" id="tabDrive" onclick="switchPage('drive')">
+      <span class="ico">🕹️</span>
+      <span>Điều khiển xe</span>
+    </button>
+    <button id="tabPid" onclick="switchPage('pid')">
+      <span class="ico">⚙️</span>
+      <span>Chỉnh PID & Lưu</span>
+    </button>
+  </nav>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    const params = { kp: 25.0, ki: 0.0, kd: 1.0, w: 20, t: 0.0 };
+    let client = null;
+    let connected = false;
+    let simTimer = null;
+    let simAngle = 0;
+    let lastPwmVal = 0;
+
+    // Trạng thái dò PI từng lượt (kiểu PyCharm)
+    let piScanning = false;
+    let piStopFlag = false;
+    let bestPi = null; // { kp, ki, kd, cost }
+    let activeTrial = null; // { kp, ki, kd, startMs, endMs, itae, jerk, maxErr, fell }
+
+    function addLog(msg) {
+      const box = document.getElementById("logBox");
+      const ts = new Date().toLocaleTimeString("vi-VN");
+      box.innerHTML = `[${ts}] ${msg}<br>` + box.innerHTML;
+    }
+
+    function switchPage(name) {
+      document.getElementById("page-drive").classList.toggle("active", name === "drive");
+      document.getElementById("page-pid").classList.toggle("active", name === "pid");
+      document.getElementById("tabDrive").classList.toggle("active", name === "drive");
+      document.getElementById("tabPid").classList.toggle("active", name === "pid");
+    }
+
+    function renderParams() {
+      document.getElementById("dispKp").textContent = params.kp.toFixed(3);
+      document.getElementById("dispKi").textContent = params.ki.toFixed(4);
+      document.getElementById("dispKd").textContent = params.kd.toFixed(3);
+      document.getElementById("dispW").textContent = Math.round(params.w);
+      document.getElementById("dispT").textContent = params.t.toFixed(2);
+      document.getElementById("valSet").textContent = params.t.toFixed(1) + "°";
+    }
+
+    function updateTelemetry(d) {
+      const ang = Number(d.ang ?? 0);
+      const err = Number(d.err ?? (params.t - ang));
+      const pwm = Math.round(Number(d.out ?? 0));
+      const set = Number(d.set ?? params.t);
+
+      document.getElementById("valAngle").textContent = ang.toFixed(2) + "°";
+      document.getElementById("valErr").textContent = err.toFixed(1) + "°";
+      document.getElementById("valPwm").textContent = pwm;
+      document.getElementById("valSet").textContent = set.toFixed(1) + "°";
+
+      const clamped = Math.max(-35, Math.min(35, ang));
+      const pct = ((clamped + 35) / 70) * 100;
+      document.getElementById("angleThumb").style.left = pct + "%";
+
+      const badge = document.getElementById("tripBadge");
+      if (d.trip == 1) {
+        badge.textContent = "NGÃ / NGẮT";
+        badge.style.color = "#ef4444";
+      } else if (d.on == 1) {
+        badge.textContent = "ĐANG CÂN BẰNG";
+        badge.style.color = "#10b981";
+      } else {
+        badge.textContent = "ĐANG TẮT";
+        badge.style.color = "#94a3b8";
+      }
+
+      // Tích lũy chỉ số cho lượt dò PI đang chạy
+      if (activeTrial) {
+        const now = Date.now();
+        const dtSec = Math.max(0.01, (now - activeTrial.lastMs) / 1000);
+        const tSec = Math.max(0.05, (now - activeTrial.startMs) / 1000);
+        const absErr = Math.abs(err);
+        const dPwm = pwm - lastPwmVal;
+        activeTrial.itae += tSec * absErr * dtSec;
+        activeTrial.jerk += dPwm * dPwm;
+        if (absErr > activeTrial.maxErr) activeTrial.maxErr = absErr;
+        if (absErr > 35 || d.trip == 1) activeTrial.fell = true;
+        activeTrial.lastMs = now;
+      }
+      lastPwmVal = pwm;
+    }
+
+    function stepParam(key, dir) {
+      const stepMap = { kp: "stepKp", ki: "stepKi", kd: "stepKd", w: "stepW", t: "stepT" };
+      const step = parseFloat(document.getElementById(stepMap[key]).value) || 0.1;
+      let val = params[key] + dir * step;
+      if (key === "kp" || key === "ki" || key === "kd") val = Math.max(0, val);
+      if (key === "w") val = Math.max(0, Math.min(255, Math.round(val)));
+      params[key] = Number(val.toFixed(4));
+      renderParams();
+
+      const cmdMap = {
+        kp: `p${params.kp}`,
+        ki: `i${params.ki}`,
+        kd: `d${params.kd}`,
+        w: `w${params.w}`,
+        t: `t${params.t}`
+      };
+      sendCmd(cmdMap[key]);
+    }
+
+    function pushAllPid() {
+      sendCmd(`SET_ALL:${params.kp.toFixed(4)},${params.ki.toFixed(4)},${params.kd.toFixed(4)},${Math.round(params.w)},${params.t.toFixed(3)}`);
+    }
+
+    function saveToEsp32() {
+      pushAllPid();
+      setTimeout(() => sendCmd("SAVE_CFG"), 80);
+    }
+
+    function sendCmd(cmd) {
+      const topic = document.getElementById("topicCmd").value.trim();
+      if (connected && client) {
+        client.publish(topic, cmd);
+        addLog(`Gửi [${topic}] → ${cmd}`);
+      } else if (simTimer) {
+        addLog(`[Mô phỏng] [${topic}] → ${cmd}`);
+      } else {
+        addLog(`Chưa kết nối MQTT (bỏ qua: ${cmd})`);
+      }
+    }
+
+    function setStatus(mode, text, sub) {
+      const dot = document.getElementById("statusDot");
+      dot.className = "dot" + (mode === "on" ? " on" : mode === "sim" ? " sim" : "");
+      document.getElementById("statusText").textContent = text;
+      document.getElementById("subStatus").textContent = sub;
+    }
+
+    function toggleMqtt() {
+      if (client && connected) {
+        client.end(true);
+        client = null;
+        connected = false;
+        document.getElementById("btnConnect").textContent = "Kết nối MQTT";
+        setStatus("off", "Offline", "Đã ngắt kết nối MQTT");
+        addLog("Đã ngắt kết nối MQTT.");
+        return;
+      }
+      if (simTimer) toggleSim();
+
+      const url = document.getElementById("mqttUrl").value.trim();
+      const topicTele = document.getElementById("topicTele").value.trim();
+      const cid = "BalCarWeb_" + Math.random().toString(16).slice(2, 8);
+
+      setStatus("off", "Connecting...", url);
+      addLog("Đang kết nối " + url);
+
+      client = mqtt.connect(url, { clientId: cid, clean: true, connectTimeout: 5000 });
+      client.on("connect", () => {
+        connected = true;
+        document.getElementById("btnConnect").textContent = "Ngắt MQTT";
+        setStatus("on", "Online", "Đã kết nối Internet MQTT");
+        client.subscribe(topicTele);
+        addLog("Kết nối MQTT thành công! Đã nghe " + topicTele);
+        sendCmd("sync");
+      });
+      client.on("message", (t, payload) => {
+        try {
+          const data = JSON.parse(payload.toString());
+          updateTelemetry(data);
+        } catch (e) {
+          addLog("Nhận: " + payload.toString());
+        }
+      });
+      client.on("error", (err) => {
+        addLog("Lỗi MQTT: " + err.message);
+      });
+      client.on("close", () => {
+        if (connected) {
+          connected = false;
+          document.getElementById("btnConnect").textContent = "Kết nối MQTT";
+          setStatus("off", "Offline", "Mất kết nối MQTT");
+        }
+      });
+    }
+
+    function toggleSim() {
+      const btn = document.getElementById("btnSim");
+      if (simTimer) {
+        clearInterval(simTimer);
+        simTimer = null;
+        btn.textContent = "Chạy mô phỏng";
+        setStatus("off", "Offline", "Đã dừng mô phỏng");
+        return;
+      }
+      if (connected) toggleMqtt();
+      btn.textContent = "Dừng mô phỏng";
+      setStatus("sim", "Mô phỏng", "Đang giả lập dữ liệu ESP32");
+      addLog("Đã bật chế độ mô phỏng.");
+      simTimer = setInterval(() => {
+        simAngle += (Math.random() - 0.5) * 1.6 - simAngle * 0.15;
+        const err = params.t - simAngle;
+        const out = Math.max(-255, Math.min(255, err * params.kp));
+        updateTelemetry({ ang: simAngle, err, out, set: params.t, on: 1, trip: 0 });
+      }, 100);
+    }
+
+    // Dò PI thủ công kiểu PyCharm
+    function sleep(ms) {
+      return new Promise((r) => setTimeout(r, ms));
+    }
+
+    function randRange(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    function proposePi(step, total) {
+      const kpMin = parseFloat(document.getElementById("kpMin").value) || 8;
+      const kpMax = parseFloat(document.getElementById("kpMax").value) || 45;
+      const kiMin = parseFloat(document.getElementById("kiMin").value) || 0;
+      const kiMax = parseFloat(document.getElementById("kiMax").value) || 0.25;
+
+      let kp, ki;
+      if (!bestPi || bestPi.cost >= 500 || step <= Math.ceil(total / 2)) {
+        kp = randRange(kpMin, kpMax);
+        ki = randRange(kiMin, kiMax);
+      } else {
+        const scale = Math.max(0.1, 0.35 * (1 - step / total));
+        kp = Math.min(kpMax, Math.max(kpMin, bestPi.kp + randRange(-1, 1) * (kpMax - kpMin) * scale));
+        ki = Math.min(kiMax, Math.max(kiMin, bestPi.ki + randRange(-1, 1) * (kiMax - kiMin) * scale));
+      }
+      return {
+        kp: Number(kp.toFixed(3)),
+        ki: Number(ki.toFixed(4)),
+        kd: params.kd
+      };
+    }
+
+    async function runTrialOnce(cand, durMs) {
+      params.kp = cand.kp;
+      params.ki = cand.ki;
+      renderParams();
+      sendCmd(`p${cand.kp}`);
+      await sleep(50);
+      sendCmd(`i${cand.ki}`);
+      await sleep(50);
+      sendCmd("on");
+
+      const now = Date.now();
+      activeTrial = {
+        kp: cand.kp,
+        ki: cand.ki,
+        kd: cand.kd,
+        startMs: now,
+        lastMs: now,
+        itae: 0,
+        jerk: 0,
+        maxErr: 0,
+        fell: false
+      };
+
+      await sleep(durMs);
+      const t = activeTrial;
+      activeTrial = null;
+      sendCmd("off");
+
+      const cost = t.itae + 0.0005 * t.jerk + 0.25 * t.maxErr + (t.fell ? 1000 : 0);
+      const isBest = !bestPi || cost < bestPi.cost;
+      if (isBest) {
+        bestPi = { kp: t.kp, ki: t.ki, kd: t.kd, cost };
+        document.getElementById("bestPiBox").innerHTML =
+          `<strong>Bộ PI tốt nhất: Kp=${bestPi.kp} | Ki=${bestPi.ki} (Kd=${bestPi.kd})</strong>` +
+          `<span>Điểm lỗi thấp nhất: ${bestPi.cost.toFixed(3)}</span>`;
+      }
+      addLog(`Lượt PI Kp=${t.kp}, Ki=${t.ki} → Cost=${cost.toFixed(3)} ${t.fell ? "[NGÃ]" : "[ỔN]"} ${isBest ? "★ BEST" : ""}`);
+    }
+
+    async function runSinglePiTrial() {
+      if (piScanning) return;
+      const durMs = Math.max(500, parseInt(document.getElementById("piDurMs").value, 10) || 2000);
+      await runTrialOnce({ kp: params.kp, ki: params.ki, kd: params.kd }, durMs);
+    }
+
+    async function togglePiScan() {
+      const btn = document.getElementById("btnPiScan");
+      if (piScanning) {
+        piStopFlag = true;
+        btn.textContent = "Đang dừng...";
+        return;
+      }
+      const durMs = Math.max(500, parseInt(document.getElementById("piDurMs").value, 10) || 2000);
+      const total = Math.max(1, parseInt(document.getElementById("piTrials").value, 10) || 12);
+
+      piScanning = true;
+      piStopFlag = false;
+      btn.textContent = "Dừng dò PI";
+      btn.classList.add("btn-danger");
+
+      for (let i = 1; i <= total; i++) {
+        if (piStopFlag) break;
+        document.getElementById("piScanProgress").textContent = `${i} / ${total}`;
+        const cand = proposePi(i, total);
+        await runTrialOnce(cand, durMs);
+        await sleep(300);
+      }
+
+      piScanning = false;
+      piStopFlag = false;
+      activeTrial = null;
+      sendCmd("off");
+      btn.textContent = "Bắt đầu dò PI";
+      btn.classList.remove("btn-danger");
+      if (bestPi) {
+        applyBestPi();
+      }
+    }
+
+    function applyBestPi() {
+      if (!bestPi) {
+        addLog("Chưa có bộ PI tốt nhất để nạp.");
+        return;
+      }
+      params.kp = bestPi.kp;
+      params.ki = bestPi.ki;
+      renderParams();
+      pushAllPid();
+      addLog(`Đã nạp bộ PI tốt nhất: Kp=${bestPi.kp}, Ki=${bestPi.ki}`);
+    }
+
+    // Gắn sự kiện giữ nút cho D-pad
+    function bindHold(id, cmd, label) {
+      const el = document.getElementById(id);
+      const start = (e) => {
+        e.preventDefault();
+        el.classList.add("active-dir");
+        document.getElementById("driveModeLabel").textContent = label;
+        sendCmd(cmd);
+      };
+      const end = (e) => {
+        e.preventDefault();
+        if (!el.classList.contains("active-dir")) return;
+        el.classList.remove("active-dir");
+        document.getElementById("driveModeLabel").textContent = "Dừng";
+        sendCmd("stop");
+      };
+      el.addEventListener("pointerdown", start);
+      el.addEventListener("pointerup", end);
+      el.addEventListener("pointercancel", end);
+      el.addEventListener("pointerleave", end);
+    }
+    bindHold("btnFwd", "fwd", "Đang chạy tới");
+    bindHold("btnBack", "back", "Đang chạy lùi");
+    bindHold("btnLeft", "left", "Đang rẽ trái");
+    bindHold("btnRight", "right", "Đang rẽ phải");
+    document.getElementById("btnStop").addEventListener("click", () => {
+      document.getElementById("driveModeLabel").textContent = "Dừng";
+      sendCmd("stop");
+    });
+
+    renderParams();
+  </script>
+</body>
+</html>
